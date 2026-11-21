@@ -1,0 +1,26 @@
+# 运行示例：docker compose
+#
+# 用法：
+#   1. 复制为 compose.yml
+#   2. 按需修改镜像标签、端口与宿主机卷路径
+#   3. docker compose up -d
+#
+# 说明：
+#   - MeshCentral 的监听端口由容器内 config.json 的 settings.port 决定，
+#     这里默认 443；无论改成什么端口，都要与容器内 config.json 的 settings.port 一致。
+#   - meshcentral-data 保存配置、数据库与证书，是**唯一必须备份**的目录。
+services:
+  meshcentral:
+    image: meshcentral:custom
+    container_name: meshcentral
+    restart: unless-stopped
+    ports:
+      - "443:443"        # 与 config.json 的 settings.port 一致
+      - "80:80"          # 用于 HTTP 跳转，可按需删除
+    environment:
+      - TZ=Asia/Shanghai
+    volumes:
+      - ./meshcentral-data:/opt/meshcentral/meshcentral-data
+      - ./meshcentral-files:/opt/meshcentral/meshcentral-files
+      - ./meshcentral-web:/opt/meshcentral/meshcentral-web
+      - ./meshcentral-backups:/opt/meshcentral/meshcentral-backups

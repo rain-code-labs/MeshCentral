@@ -1,0 +1,19 @@
+/*.txt
+node_modules/
+.github/
+.vscode/
+docs/
+.git
+.gitignore
+.gitattributes
+.gitlab-ci.yml
+*.bat
+*.sln
+*.njsproj
+*.md
+examples
+tests
+# 仓库中非运行时目录（构建镜像时不需要进入 /tmp/src）
+deploy/
+tools/
+certs/

@@ -1,0 +1,75 @@
+--- a/authenticode.js	2026-11-10 22:55:15.000000000 +0800
++++ b/authenticode.js	2026-11-17 13:16:02.758766890 +0800
+@@ -1,4 +1,4 @@
+-﻿/**
++/**
+ * @description Authenticode parsing
+ * @author Ylian Saint-Hilaire & Bryan Roe
+ * @copyright Intel Corporation 2018-2022
+@@ -19,6 +19,30 @@
+ const pki = forge.pki;
+ const p7 = require('./pkcs7-modified');
+ 
++// 部分容器运行时（Docker 默认 seccomp 策略）会拦截 pwrite 系统调用，导致带 position 的
++// fs.writeSync 抛出 EPERM，从而让 agent 代码签名在写入 PE 校验和这一步失败。
++// 这里仅对“带 position 的写入”提供读-改-写的退化实现，正常环境仍然走原生 pwrite。
++(function patchPositionalWriteSync() {
++    const origWriteSync = fs.writeSync;
++    fs.writeSync = function (fd, buffer, offset, length, position) {
++        if ((arguments.length >= 5) && (typeof position === 'number') && (position >= 0)) {
++            try {
++                return origWriteSync.apply(fs, arguments);
++            } catch (ex) {
++                if ((ex == null) || (ex.code !== 'EPERM')) { throw ex; }
++                let filePath = null;
++                try { filePath = fs.readlinkSync('/proc/self/fd/' + fd); } catch (ex2) { filePath = null; }
++                if (filePath == null) { throw ex; }
++                const data = fs.readFileSync(filePath);
++                buffer.copy(data, position, offset, offset + length);
++                fs.writeFileSync(filePath, data);
++                return length;
++            }
++        }
++        return origWriteSync.apply(fs, arguments);
++    };
++})();
++
+ // Generate a test self-signed certificate with code signing extension
+ function createSelfSignedCert(args) {
+     var keys = pki.rsa.generateKeyPair(2048);
+@@ -1477,8 +1501,8 @@
+         if ((typeof args.desc == 'string') || (typeof args.url == 'string')) {
+             var codeSigningAttributes = { 'tagClass': 0, 'type': 16, 'constructed': true, 'composed': true, 'value': [] };
+             if (args.desc != null) { // Encode description as big-endian unicode.
+-                var desc = "", ucs = Buffer.from(args.desc, 'ucs2').toString()
+-                for (var k = 0; k < ucs.length; k += 2) { desc += String.fromCharCode(ucs.charCodeAt(k + 1), ucs.charCodeAt(k)); }
++                var desc = ""
++                for (var k = 0; k < args.desc.length; k++) { const cc = args.desc.charCodeAt(k); desc += String.fromCharCode((cc >> 8) & 0xFF, cc & 0xFF); }
+                 codeSigningAttributes.value.push({ 'tagClass': 128, 'type': 0, 'constructed': true, 'composed': true, 'value': [{ 'tagClass': 128, 'type': 0, 'constructed': false, 'composed': false, 'value': desc }] });
+             }
+             if (args.url != null) { codeSigningAttributes.value.push({ 'tagClass': 128, 'type': 1, 'constructed': true, 'composed': true, 'value': [{ 'tagClass': 128, 'type': 0, 'constructed': false, 'composed': false, 'value': args.url }] }); }
+@@ -1904,8 +1928,8 @@
+             if ((typeof args.desc == 'string') || (typeof args.url == 'string')) {
+                 var codeSigningAttributes = { 'tagClass': 0, 'type': 16, 'constructed': true, 'composed': true, 'value': [] };
+                 if (args.desc != null) { // Encode description as big-endian unicode.
+-                    var desc = "", ucs = Buffer.from(args.desc, 'ucs2').toString()
+-                    for (var k = 0; k < ucs.length; k += 2) { desc += String.fromCharCode(ucs.charCodeAt(k + 1), ucs.charCodeAt(k)); }
++                    var desc = ""
++                    for (var k = 0; k < args.desc.length; k++) { const cc = args.desc.charCodeAt(k); desc += String.fromCharCode((cc >> 8) & 0xFF, cc & 0xFF); }
+                     codeSigningAttributes.value.push({ 'tagClass': 128, 'type': 0, 'constructed': true, 'composed': true, 'value': [{ 'tagClass': 128, 'type': 0, 'constructed': false, 'composed': false, 'value': desc }] });
+                 }
+                 if (args.url != null) { codeSigningAttributes.value.push({ 'tagClass': 128, 'type': 1, 'constructed': true, 'composed': true, 'value': [{ 'tagClass': 128, 'type': 0, 'constructed': false, 'composed': false, 'value': args.url }] }); }
+--- a/meshcentral.js	2026-11-10 22:55:15.000000000 +0800
++++ b/meshcentral.js	2026-11-17 13:16:02.760766971 +0800
+@@ -3336,8 +3336,9 @@
+         // If requested, lock the agent to this server
+         if (obj.config.settings.agentsignlock) { signUrl += '?ServerID=' + obj.certificateOperations.getPublicKeyHash(obj.certificates.agent.cert).toUpperCase(); }
+ 
+-        // Setup the time server
+-        var timeStampUrl = 'http://timestamp.comodoca.com/authenticode';
++        // Setup the time server. The old default (timestamp.comodoca.com) now returns 404,
++        // so signing without timestamping is used to avoid depending on an external TSA.
++        var timeStampUrl = null;
+         if (obj.args.agenttimestampserver === false) { timeStampUrl = null; }
+         else if (typeof obj.args.agenttimestampserver == 'string') { timeStampUrl = obj.args.agenttimestampserver; }
+ 

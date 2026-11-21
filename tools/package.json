@@ -1,0 +1,12 @@
+{
+  "name": "meshcentral-zh-generator",
+  "version": "1.0.0",
+  "private": true,
+  "description": "生成 MeshCentral 定制版的简体中文模板（views/translations/*_zh-chs.handlebars）",
+  "scripts": {
+    "generate": "node generate-chinese.cjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.0"
+  }
+}
