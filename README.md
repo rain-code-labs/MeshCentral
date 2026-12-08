@@ -1,176 +1,155 @@
 <div align="center">
 
-# MeshCentral 定制界面版
+# MeshCentral Custom UI
 
-**远程设备管理与运维平台 · 三套主题 · 完整简体中文 · Agent 代码签名修复**
+**English** · [简体中文](./README.zh-CN.md)
+
+Three themes, Simplified Chinese page templates, and Windows agent signing fixes for MeshCentral.
 
 [![Version](https://img.shields.io/badge/version-1.3.1%2Bcustom-blue.svg)](#)
 [![Node](https://img.shields.io/badge/node-%E2%89%A522.21.1-339933?logo=node.js&logoColor=white)](#)
 [![Docker](https://img.shields.io/badge/docker-ready-2496ED?logo=docker&logoColor=white)](#)
 [![License](https://img.shields.io/badge/license-Apache--2.0-green.svg)](LICENSE)
 
-[界面](#-界面) · [特性](#-特性) · [快速开始](#-快速开始) · [目录结构](#-目录结构) · [文档](#-文档)
+[Screenshots](#screenshots) · [Features](#features) · [Quick start](#quick-start) · [Repository layout](#repository-layout) · [Documentation](#documentation)
 
 </div>
 
-> 本项目是 [Ylianst/MeshCentral](https://github.com/Ylianst/MeshCentral) **v1.3.1 的非官方定制分支**。
-> 只改界面层与 agent 代码签名，**不改**权限模型、数据库结构、远程控制协议和业务消息。
+## Overview
 
-## 📖 项目简介
+This is an unofficial fork of [MeshCentral v1.3.1](https://github.com/Ylianst/MeshCentral), a self-hosted platform for managing remote devices from a web browser. MeshCentral provides remote desktop sessions, terminal access, file management, power controls, and Intel AMT support. This fork focuses on the web interface and Windows agent code signing. It uses the upstream permission model, database schema, remote control protocols, and application messages.
 
-MeshCentral 是一套自托管的远程设备管理平台：在网页上管理设备、远程桌面、终端、文件、
-电源与 Intel AMT。上游界面偏工程化、中文覆盖不完整，因此本分支针对实际运维场景做了三件事：
-
-1. **重做外观**：云白 / 雾松 / 深空三套主题 + 可随时退回原始界面；
-2. **补齐中文**：24 个页面模板的简体中文版本，以及第三方控件（日期、下拉搜索）的中文文案；
-3. **修好 agent 签名**：解决 Windows 安装包未签名被杀软拦截的问题（含容器内 `pwrite` 限制的兼容处理）。
-
-| 项 | 上游 MeshCentral | 本分支 |
+| | Upstream v1.3.1 | This fork |
 |---|---|---|
-| 版本 | 1.3.1 | 1.3.1（同版本号，内容不同） |
-| 界面 | 原始主题 | 三套主题 + 中文文案，可切回原始界面 |
-| 中文 | 部分翻译 | 24 个模板完整简体中文 |
-| Agent 签名 | 默认时间戳服务已失效，中文站点标题会导致 ASN.1 编码失败 | 已修复并验证签名成功 |
-| 依赖版本 | `express-handlebars` 7.x、Node ≥ 20 | `express-handlebars` 8.x、Node ≥ 22.21.1 |
+| Package version | 1.3.1 | 1.3.1, with the changes described below |
+| Appearance | Original interface | Three additional themes and an option to use the original styling |
+| Simplified Chinese | Partial coverage | Translations for 24 page templates, including labels for date pickers and searchable drop-downs |
+| Windows agent signing | Chinese site titles can trigger an ASN.1 encoding error. The default timestamp endpoint is obsolete. | Fixes description encoding and handles restricted writes in containers. Timestamping is optional. |
+| Runtime and templates | Node.js 20 or later and `express-handlebars` 7.x | Node.js 22.21.1 or later and `express-handlebars` 8.x |
 
-## 📷 界面
+## Screenshots
 
-![三套外观：云白 / 雾松 / 深空](docs/images/themes.png)
+![The three themes side by side: cloud (云白), grove (雾松), and midnight (深空)](docs/images/themes.png)
 
-| 登录页（云白） | 设备列表（云白） |
+| Sign-in page (cloud) | Device list (cloud) |
 |:---:|:---:|
-| ![登录页](docs/images/login.png) | ![设备列表](docs/images/dashboard.png) |
+| ![Sign-in page in the cloud theme](docs/images/login.png) | ![Device list in the cloud theme](docs/images/dashboard.png) |
 
-主题偏好保存在浏览器 `localStorage`（键 `meshcentral.appearance.v1`），不写服务器、不入库；
-同一站点多标签页自动同步；第四项“原始界面”会移除全部新增样式，回到上游外观。
+The browser saves the selected theme in `localStorage` under `meshcentral.appearance.v1`. Tabs on the same site synchronize automatically. Select the fourth option (原始界面, original interface) to return to the upstream styling. The fork's updated default images still appear in that mode.
 
-## ✨ 特性
+## Features
 
-| | 说明 |
+| Feature | Implementation |
 |---|---|
-| 🎨 **三套主题** | `cloud` 云白、`grove` 雾松、`midnight` 深空，纯 CSS 变量实现，作用域限定在 `html[data-mc-appearance]` |
-| 🈶 **简体中文** | 24 个 `views/translations/*_zh-chs.handlebars`，保留模板结构与程序常量 |
-| 🔌 **无侵入** | Bootstrap / Select2 / flatpickr / OpenLayers / noVNC / xterm 等第三方库均未修改 |
-| 🔐 **签名修复** | 修正 UTF-16BE 描述编码、容器 `pwrite` 退化写入、失效时间戳服务 |
-| 🐳 **一条命令构建** | 基于官方镜像替换应用代码，复用其 Node 运行时与 entrypoint |
-| 🧪 **可校验** | `deploy/verify-db.cjs` 按 `_id` 比对 NeDB 记录；`deploy/deploy.sh` 失败自动回滚 |
+| Themes | The `cloud`, `grove`, and `midnight` themes use CSS custom properties scoped to `html[data-mc-appearance]`. |
+| Simplified Chinese | The 24 templates in `views/translations/*_zh-chs.handlebars` preserve the original template structure and program constants. |
+| Third-party controls | The interface uses the public APIs of its dependencies. Bootstrap, Select2, flatpickr, OpenLayers, noVNC, and xterm.js retain their upstream code. |
+| Authenticode | The signing fixes cover UTF-16BE text encoding, a fallback for positional writes in containers, and the obsolete default timestamp service. |
+| Docker build | One build command packages this fork's application code with the official image's Node.js runtime and entrypoint. |
+| Deployment checks | `deploy/verify-db.cjs` checks NeDB record IDs against a backup. The deployment script can roll back to the previous image if a check fails. |
 
-## 🚀 快速开始
+## Quick start
 
-### 方式一：Docker（推荐）
+### Docker (recommended)
+
+Run these commands from the repository root.
 
 ```bash
-# 1. 构建镜像（在仓库根目录）
 ./deploy/build.sh meshcentral:custom
-
-# 2. 准备编排文件与数据目录
 cp deploy/compose.example.yml compose.yml
 mkdir -p meshcentral-data meshcentral-files meshcentral-web meshcentral-backups
-#    按需修改 compose.yml 中的镜像标签与端口（端口需与 config.json 的 settings.port 一致）
+```
 
-# 3. 启动
+Review the image tag and port mappings in `compose.yml` before starting. The **container** HTTPS port must match `settings.port` in `config.json`. Use the **host** port in your browser.
+
+```bash
 docker compose up -d
 ```
 
-首次启动会在 `meshcentral-data` 生成 `config.json`、自签证书与数据库，浏览器访问
-`https://<主机>:<端口>/` 即可。**升级时只替换镜像，四个数据卷保持不变。**
+On first startup, MeshCentral creates its configuration, self-signed certificates, and database in `meshcentral-data`. Open `https://<host>:<host-port>/`. When upgrading, replace the image and retain all four bind-mounted directories.
 
-### 方式二：本地 Node
+### Local Node.js installation
+
+Use Node.js **22.21.1 or later**, as specified in [package.json](package.json). From the repository root, run:
 
 ```bash
 npm install
-node meshcentral.js            # 默认读取 ./meshcentral-data/config.json
-node meshcentral.js --help     # 查看全部参数
+node meshcentral.js
 ```
 
-要求 Node.js ≥ 22.21.1（见 `package.json` 的 `engines`）。
+The default configuration path is `./meshcentral-data/config.json`. Run `node meshcentral.js --help` to list the available options. If your configuration enables minified assets, see [Known limitations](#known-limitations) before starting the server.
 
-## 🗂 目录结构
+## Repository layout
 
-```
+```text
 .
-├── Dockerfile                  # 镜像构建（基于官方镜像替换应用代码）
-├── deploy/                     # 构建、上线、校验脚本
-│   ├── build.sh                #   构建镜像
-│   ├── deploy.sh               #   A/B/C/D 上线流程，失败自动回滚
-│   ├── compose.example.yml     #   运行示例（四个 bind mount）
-│   └── verify-db.cjs           #   NeDB 记录逐条比对
-├── docs/                       # 文档与截图
-│   ├── appearance.md           #   界面定制说明与复验结论
-│   └── signing-fix.patch       #   代码签名补丁（git apply 可用）
+├── Dockerfile                  # Packages this application in the upstream image
+├── deploy/
+│   ├── build.sh                # Builds the image
+│   ├── deploy.sh               # Validates, backs up, switches images, and verifies
+│   ├── compose.example.yml     # Compose example with four bind mounts
+│   └── verify-db.cjs           # Checks NeDB record IDs against a backup
+├── docs/
+│   ├── appearance.md           # UI changes and verification results
+│   └── signing-fix.patch       # Agent signing fixes in git apply format
 ├── tools/
-│   └── generate-chinese.cjs    # 中文模板生成器（维护用，不参与构建）
+│   └── generate-chinese.cjs    # Regenerates the Simplified Chinese templates
 ├── agents/  amt/  bin/  emails/  public/  rdp/  translate/  views/
-├── meshcentral.js              # 服务主入口
-├── web*.js / db.js / ...       # 服务端模块
+├── meshcentral.js              # Server entry point
+├── web*.js / db.js / ...       # Server modules
 └── package.json
 ```
 
-## 🎨 自定义说明
+## Interface customization
 
-- **主题切换**：右下角「外观」按钮；仅在普通页面显示，独立会话页（桌面、终端、VNC、分享）
-  自动隐藏以避免遮挡操作。
-- **样式文件**：`public/styles/appearance.css`（约 75 KB）、`public/scripts/appearance.js`（约 10 KB），
-  由 24 个页面模板各追加两个引用加载。
-- **新增语言**：在当前 Node 版本下运行 `tools/generate-chinese.cjs`（见 [tools/README.md](tools/README.md)），
-  该脚本带结构断言，保证注释、占位符、事件与常量不被改写。
-- **第三方控件**：日期、下拉搜索的中文通过库的公开 API 注入，不改库文件本身。
+- **Switch themes.** Use the appearance button (外观) in the lower-right corner of the sign-in page or the management interface. Standalone desktop, terminal, VNC, and shared sessions hide the button to leave the session controls accessible.
+- **Edit the appearance.** The 24 page templates load `public/styles/appearance.css` (about 75 KB) and `public/scripts/appearance.js` (about 10 KB).
+- **Regenerate the Chinese templates.** Follow the setup instructions in the [template generator guide](tools/README.md), then run `node generate-chinese.cjs` from `tools/`. The generator checks template structure to preserve comments, placeholders, event handlers, and program constants. The Docker build uses the generated templates already in the repository.
+- **Localize widgets.** The date picker and searchable drop-downs receive their Chinese labels through the libraries' public APIs.
 
-## 🔐 代码签名
+## Windows agent code signing
 
-容器内为 Windows agent 做 Authenticode 签名时有三个叠加问题，均已修复（详见
-[docs/signing-fix.patch](docs/signing-fix.patch)）：
+The [Authenticode patch](docs/signing-fix.patch) addresses three issues encountered when signing Windows agents inside a container.
 
-| 问题 | 修复 |
+| Issue | Fix |
 |---|---|
-| 中文签名描述按 UTF-16BE 编码错误，PKCS#7 声明长度与实际不符 | 按 code unit 正确输出高位/低位字节 |
-| Docker 默认 seccomp 下 `pwrite` 返回 `EPERM`，写 PE 校验和失败 | 对带 position 的写入提供读-改-写退化实现 |
-| 默认时间戳服务 `timestamp.comodoca.com` 已 404 | 默认不依赖外部 TSA（自签证书有效期至 2049） |
+| A Chinese signing description could produce a PKCS#7 field whose declared length differed from its encoded length. | Encode each UTF-16 code unit in big-endian order. |
+| Some container policies reject `pwrite` with `EPERM`, preventing the signer from writing the PE checksum. | Fall back to a read–modify–write operation when the positional write is denied. |
+| The old default timestamp endpoint at `timestamp.comodoca.com` returned HTTP 404. | By default the signer works without an external timestamp authority. An administrator can configure a timestamp server. |
 
-补丁可用 `git apply docs/signing-fix.patch` 应用到其他 1.3.1 副本。
+To apply the patch to another compatible v1.3.1 source tree, run `git apply docs/signing-fix.patch` with the patch available at that path.
 
-客户端信任（可选）：MeshCentral 用自己的自签证书给 agent 签名。要让 Windows 把签名显示为
-「受信任」，从**你自己的服务器** `meshcentral-data/` 目录取出 `root-cert-public.crt`，
-复制到客户端后导入：
+**Optional Windows publisher trust.** MeshCentral signs agents using a certificate from its own deployment. Signature generation and client trust are separate steps. If your policy calls for trusting the publisher, obtain `root-cert-public.crt` from the `meshcentral-data` directory on **your own server**, verify the certificate, and import it on the client from an elevated PowerShell session:
 
 ```powershell
 Import-Certificate -FilePath .\root-cert-public.crt -CertStoreLocation Cert:\LocalMachine\TrustedPublisher
 ```
 
-> 一般只需装入「受信任的发布者」。不建议把自签根证书装进「受信任的根证书颁发机构」——
-> 那会把该服务器的签名能力扩展到整台客户端，相当于给运维主机装了一枚通用代码签名 CA。
-> 本仓库不附带任何服务器的根证书，请只信任你自己部署的那一份。
+This command adds the certificate to **Trusted Publishers**. Windows evaluates certificate chain trust separately. Adding a root to **Trusted Root Certification Authorities** grants machine-wide trust to certificates it issues. This repository does not distribute a deployment's root certificate.
 
-## 🛠 运维
+## Operations
 
-| 场景 | 做法 |
+| Task | Procedure |
 |---|---|
-| 每日备份 | 打包 `meshcentral-data` 到 `meshcentral-backups`，保留最近 N 份 |
-| 升级 | `./deploy/build.sh` → `deploy.sh <新镜像> <旧镜像>`（A 阶段不停机验证，B 阶段停机备份） |
-| 回滚 | `deploy.sh` 失败自动回滚；手工回滚见 [deploy/README.md](deploy/README.md) |
-| 数据校验 | `node deploy/verify-db.cjs <备份db> <当前db>`，按 `_id` 统计各类型记录数 |
+| Daily backups | Archive `meshcentral-data` under `meshcentral-backups` and set a retention count appropriate for your deployment. |
+| Upgrade | Build the new image with `./deploy/build.sh`. On the deployment host, run `bash deploy.sh <new-image> <current-image>` from the script directory. Stage A tests a copy of the data while the service is running. Stage B stops the service for backup. Check the paths in the [deployment guide](deploy/README.md) and the ports in [deploy.sh](deploy/deploy.sh) against your installation first. |
+| Rollback | On failure, `deploy.sh` attempts to restore the previous image. For manual recovery, follow the [deployment guide](deploy/README.md). |
+| Data checks | Run `node deploy/verify-db.cjs <backup-db> <current-db>` with the two NeDB files. It groups records by type and reports missing and newly added IDs. |
 
-## ⚠️ 已知限制
+## Known limitations
 
-- 构建依赖外网：基础镜像 `ghcr.io/ylianst/meshcentral:latest` 与 npm 源均需可访问；
-  基镜像使用浮动 `latest` 标签，长期重建前建议先固定 digest。
-- 中文 `-min` 模板由构建时复制生成（未真正压缩），首屏体积偏大；如需优化，可在构建期对
-  翻译模板单独跑一次压缩。
-- 仓库不包含 `public/scripts/*-min.js` 等压缩产物（`.gitignore` 已忽略），Docker 构建会自动
-  生成；若在本地直接 `node meshcentral.js` 且 `minify=true`，需先运行
-  `node translate/translate.js minifyall`，否则这些脚本会 404。
-- 上游升级需要手工合并：本分支改动集中在 91 个文件（24 个视图模板、24 个中文模板、
-  `appearance.css/js`、`remote-vnc.html`、`authenticode.js`、`meshcentral.js` 等）。
+- The Docker build needs network access to `ghcr.io/ylianst/meshcentral:latest` and the npm registry used in the Dockerfile. Pin the base image by digest when reproducible builds matter.
+- The build creates the Chinese `-min` template variants by copying the translated templates. Minifying those templates separately can reduce the initial page size.
+- Git excludes generated files such as `public/scripts/*-min.js`. Docker generates them during the build. For a local installation using `minify=true`, generate the assets with the translation tool before starting the server (from the repository root, `node translate/translate.js minifyall`). Missing assets can produce HTTP 404 responses.
+- Upstream upgrades require manual merging. The original customization spans 91 files, including 24 view templates, 24 Chinese templates, the appearance CSS and JavaScript, `remote-vnc.html`, `authenticode.js`, and `meshcentral.js`.
 
-## 📚 文档
+## Documentation
 
-- [界面定制说明](docs/appearance.md)
-- [部署脚本说明](deploy/README.md)
-- [中文模板生成器](tools/README.md)
-- 上游文档：<https://ylianst.github.io/MeshCentral/>
+- [Appearance changes and verification notes (Chinese)](docs/appearance.md)
+- [Deployment scripts and rollback procedures (Chinese)](deploy/README.md)
+- [Simplified Chinese template generator (Chinese)](tools/README.md)
+- [Upstream MeshCentral documentation](https://ylianst.github.io/MeshCentral/)
 
-## 🙏 致谢与许可
+## Credits and license
 
-- 上游项目：[Ylianst/MeshCentral](https://github.com/Ylianst/MeshCentral)（Apache-2.0）
-- noVNC、Bootstrap、jQuery、Select2、flatpickr、OpenLayers、xterm.js 等第三方组件版权归各自作者所有
-- 本分支同样以 [Apache-2.0](LICENSE) 发布；使用前请自行评估远程控制类软件的安全与合规要求
+This fork is based on [Ylianst/MeshCentral](https://github.com/Ylianst/MeshCentral) and is distributed under the [Apache License 2.0](LICENSE). Third-party components, including noVNC, Bootstrap, jQuery, Select2, flatpickr, OpenLayers, and xterm.js, are copyright their respective authors. Review the security and compliance requirements that apply to remote administration in your environment.
